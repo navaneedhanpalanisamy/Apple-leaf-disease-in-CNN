@@ -1,0 +1,131 @@
+from flask import Flask, render_template, request, session, flash, send_file import mysql.connector
+app = Flask( name ) app.config['SECRET_KEY'] = 'aaa'
+@app.route('/') def home():
+return render_template('index.html')
+@app.route('/AdminLogin') def AdminLogin(): return render_template('AdminLogin.html')
+@app.route('/FarmerLogin') def FarmerLogin(): return render_template('FarmerLogin.html')
+@app.route('/NewFarmer') def NewFarmer(): return render_template('NewFarmer.html')
+@app.route("/AdminHome") def AdminHome():
+conn = mysql.connector.connect(user='root', password='', host='localhost', database='2citrustdb')
+cur = conn.cursor() cur.execute("SELECT * FROM regtb ") data = cur.fetchall()
+return render_template('AdminHome.html', data=data)
+44
+@app.route("/AFarmerInfo") def AFarmerInfo():
+conn = mysql.connector.connect(user='root', password='', host='localhost', database='2citrustdb')
+cur = conn.cursor()
+cur.execute("SELECT * FROM farmertb ") data = cur.fetchall() return render_template('AFarmerInfo.html', data=data)
+@app.route("/adminlogin", methods=['GET', 'POST']) def adminlogin(): if request.method == 'POST':
+if request.form['uname'] == 'admin' and request.form['password'] == 'admin':
+conn = mysql.connector.connect(user='root', password='', host='localhost', database='2citrustdb')
+cur = conn.cursor() cur.execute("SELECT * FROM regtb ") data = cur.fetchall()
+flash("Login successfully")
+return render_template('AdminHome.html', data=data)
+else:
+flash("UserName Or Password Incorrect!") return render_template('AdminLogin.html')
+@app.route("/newfarmer", methods=['GET', 'POST']) def newfarmer():
+if request.method == 'POST': name = request.form['name'] mobile = request.form['mobile'] email = request.form['email']
+address = request.form['address'] uname = request.form['uname'] password = request.form['password']
+conn = mysql.connector.connect(user='root', password='', host='localhost', database='2citrustdb')
+cursor = conn.cursor() cursor.execute(
+45
+"INSERT INTO farmertb VALUES ('','" + name + "','" + mobile + "','" +
+email + "','" + address + "','" + uname + "','" + password + "')") conn.commit() conn.close()
+flash('User Register successfully')
+return render_template('FarmerLogin.html')
+@app.route("/flogin", methods=['GET', 'POST']) def flogin():
+if request.method == 'POST': username = request.form['uname'] password = request.form['password']
+session['fname'] = request.form['uname']
+conn = mysql.connector.connect(user='root', password='', host='localhost', database='2citrustdb')
+cursor = conn.cursor()
+cursor.execute("SELECT * from farmertb where username='" + username + "' and Password='" + password + "'")
+data = cursor.fetchone() if data is None:
+flash('Username or Password is wrong') return render_template('FarmerLogin.html')
+else:
+session['mob'] = data[2]
+conn = mysql.connector.connect(user='root', password='', host='localhost', database='2citrustdb')
+cur = conn.cursor()
+cur.execute("SELECT * FROM farmertb where username='" + username
++ "' and Password='" + password + "'")
+data = cur.fetchall() flash("Login successfully")
+return render_template('FarmerHome.html', data=data)
+@app.route("/FarmerHome") def FarmerHome(): fname = session['fname']
+conn = mysql.connector.connect(user='root', password='', host='localhost', database='2citrustdb')
+cur = conn.cursor()
+46
+cur.execute("SELECT * FROM farmertb where UserName='" + fname
++ "' ")
+data = cur.fetchall()
+return render_template('FarmerHome.html', data=data)
+@app.route("/Predict") def Predict(): return render_template('Predict.html')
+@app.route("/pred", methods=['GET', 'POST']) def pred(): if request.method == 'POST': import os
+file = request.files['file'] fname = file.filename file.save('static/Out/'+fname) import warnings warnings.filterwarnings('ignore')
+import tensorflow as tf
+classifierLoad = tf.keras.models.load_model('model.h5')
+import numpy as np
+from keras.preprocessing import image
+from keras.applications.vgg16 import preprocess_input
+base_dir = 'Dataset/'
+catgo = os.listdir(base_dir)
+#test_image = image.load_img('static/Out/Test.jpg', target_size=(100, 100)) org = 'static/Out/'+ fname
+#test_image = np.expand_dims(test_image, axis=0) #result = classifierLoad.predict(test_image)
+#ind = np.argmax(result) #print(ind)
+img = image.load_img('static/Out/'+fname, target_size=(100, 100)) x = image.img_to_array(img)
+x = preprocess_input(x) # Rescale image.
+47
+#x = x / 255.
+x = np.expand_dims(x, axis=0) images = np.vstack([x]) result = classifierLoad.predict(images)
+ind = np.argmax(result) print(ind) print(catgo[ind]) out = ''
+pre = ''
+predicted_class = catgo[ind] out = predicted_class
+if (predicted_class == "Alternaria leaf spot"): out = predicted_class
+pre = 'Alternaria Leaf Spot:To control Alternaria leaf spot organically, use neem oil spray (5ml neem oil' \
+' + 5ml liquid soap ' \
+'per liter of water, applied every 10 days), garlic-chili spray (10 crushed garlic cloves + ' \
+'5 dried chilies soaked in 1L water), or baking soda solution (1 tsp baking soda + 1 tsp oil ' \
+'per liter of water). These natural fungicides work by disrupting fungal growth while being safe' \
+' for plants and the environment. For best results, apply sprays in the early morning or evening,' \
+' covering both sides of leaves, and combine with good cultural practices like removing infected ' \
+'foliage and improving air circulation around trees. Regular applications every 7-14 days during ' \
+'humid conditions provide optimal protection against this fungal
+disease.'
+elif (predicted_class == "Brown spot"): out = predicted_class
+pre = 'Brown Spot:To manage brown spot disease in apple leaves, natural fertilizers and organic remedies' \
+' can be' \
+' highly effective. Buttermilk or curd water (mix 100 mL in 1 liter of water) can be sprayed on ' \
+48
+'leaves to combat fungal infections. Compost tea enriches soil health and boosts plant immunity,' \
+' while fish emulsion provides essential nutrients for stronger growth.
+Neem-based solutions ' \
+'(neem oil or neem leaf extract) act as natural fungicides and pest repellents. Additionally, ' \
+'vermicompost and blue-green algae (Azolla) improve soil fertility and promote healthy leaf ' \
+'development. These organic methods help prevent disease spread while enhancing the tree’s ' \
+'overall resistance. For best results, apply these treatments early in the morning or late ' \
+'evening and repeat every 10–15 days.'
+elif (predicted_class == "Frogeye leaf spot"): out = predicted_class
+pre = 'Frog Eye Leaf Spot:To control Frog Eye Leaf Spot in apple leaves, natural fertilizers and' \
+' organic fungicides can be' \
+' used effectively. Neem oil (5 mL per 1 liter of water) acts as a natural antifungal spray. ' \
+'Panchagavya (in a 5-5-5 or 3-3-3 ratio) enhances soil nutrients and plant immunity. Compost tea' \
+' and fish emulsion improve disease resistance, while buttermilk spray (100 mL per liter of water)' \
+' and diluted cow urine (1:10 ratio) help prevent fungal growth.
+Apply these organic treatments' \
+' every 10–15 days for best results.'
+elif (predicted_class == "Grey spot"): out = predicted_class
+pre ='To treat Gray Spot Disease in apple leaves, natural remedies can effectively control the fungal' \
+' infection. Neem oil (5 mL per 1 liter of water) acts as a natural antifungal spray. Panchagavya' \
+' (in a 3-3-3 ratio) boosts the tree’s immunity, while vermicompost and compost tea improve soil ' \
+'health. Additionally, buttermilk spray (100 mL per liter of water) and diluted cow urine (1:10 ' \
+'ratio) help prevent fungal spread. Apply these organic treatments every 07–10 days for best results. '
+49
+elif (predicted_class == "Health"): out = predicted_class
+pre = 'No treatment needed. Maintain regular care and organic nutrition.'
+elif (predicted_class == "Mosaic"): out = predicted_class
+pre = 'Apple Mosaic Virus Disease – Natural Management Approaches:' \ 'For Apple Mosaic Virus Disease management, adopt these organic
+approaches since it is a viral ' \
+'infection. Neem oil spray (5 mL per liter) helps control insect vectors.
+Aloe vera solution ' \
+'(1:5 ratio) enhances plant immunity. Enrich soil with vermicompost and groundnut cake fertilizer ' \
+'to improve tree vitality. Moringa leaf extract (100g leaves/1L water) sprayed twice weekly boosts ' \
+'resistance. Immediately prune and destroy infected branches to prevent spread. Maintain proper ' \
+'sanitation and avoid using tools on healthy plants after handling infected ones.' \
+'Important Note:While these methods
